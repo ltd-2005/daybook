@@ -47,11 +47,21 @@ export function anonClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-/** All accounts (a personal app has one or two, so one page is plenty). */
+/** Sign-ups stop at this many accounts, so one abusive visitor can't fill the project. */
+export const MAX_USERS = 500;
+/** Names nobody may sign up with. */
+export const RESERVED_USERNAMES = ["tester", "admin", "root", "daybook", "support", "owner"];
+
+/** All accounts, a page of 200 at a time (sign-ups are capped at MAX_USERS). */
 export async function allUsers(): Promise<User[]> {
-  const { data, error } = await admin().auth.admin.listUsers({ page: 1, perPage: 200 });
-  if (error) throw error;
-  return data.users;
+  const out: User[] = [];
+  for (let page = 1; page <= 6; page++) {
+    const { data, error } = await admin().auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw error;
+    out.push(...data.users);
+    if (data.users.length < 200) break;
+  }
+  return out;
 }
 
 export const usernameOf = (u: User) => (u.app_metadata?.username as string | undefined) ?? null;
