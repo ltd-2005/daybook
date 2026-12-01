@@ -7,8 +7,8 @@ import { cx } from "@/lib/format";
 
 // Free, key-less forecast from Open-Meteo. Location comes from the browser (asked once);
 // if it is refused or unavailable we fall back to Ho Chi Minh City.
-const FALLBACK = { lat: 10.78, lon: 106.7, name: "Ho Chi Minh City" };
-const KEY = "daybook.weather";
+const FALLBACK = { lat: 21.03, lon: 105.85, name: "Hanoi" };
+const KEY = "daybook.weather.v2";
 const TTL = 30 * 60_000;
 
 type Forecast = {
