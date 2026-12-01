@@ -49,19 +49,23 @@ function joinNames(a: string[]) {
   return a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} & ${a[a.length - 1]}`;
 }
 
-/** Groups a day's items by kind: "To-do: Check A & B; Teach: A, B & C". */
-function groupedSummary(items: Occurrence[], studentName: (id?: string) => string | null) {
-  const open = items.filter((o) => !o.done && o.status !== "cancelled" && o.status !== "missed_owe");
-  const checks = open.filter((o) => o.kind === "check").map((o) => studentName(o.studentId) ?? o.title.replace(/^\S+\s+/, ""));
-  const tasks = open.filter((o) => o.kind === "task").map((o) => o.title);
-  const todo = [...(checks.length ? [`Check ${joinNames(checks)}`] : []), ...tasks];
-  const teach = open.filter((o) => o.kind === "lesson").map((o) => studentName(o.studentId) ?? o.title.replace(/^\S+\s+/, ""));
-  const events = open.filter((o) => o.kind === "event").map((o) => o.title);
-  return [
-    todo.length ? `To-do: ${joinNames(todo)}` : "",
-    teach.length ? `Teach: ${joinNames(teach)}` : "",
-    events.length ? `Events: ${joinNames(events)}` : "",
-  ].filter(Boolean);
+type Row = { o: Occurrence; members: Occurrence[]; title: string };
+
+/** Folds checks (or classes) that start at the same time into one row: "Checks: A & B". */
+function mergeRows(agenda: Occurrence[], studentName: (id?: string) => string | null): Row[] {
+  const rows: Row[] = [];
+  for (const o of agenda) {
+    const mergeable = o.kind === "check" || (o.kind === "lesson" && (o.status === "planned" || o.status === "taught"));
+    const prev = mergeable ? rows.find((r) => r.o.kind === o.kind && r.o.start === o.start && r.o.start !== null && (o.kind !== "lesson" || r.members.every((m) => m.status === "planned" || m.status === "taught"))) : undefined;
+    if (prev) prev.members.push(o);
+    else rows.push({ o, members: [o], title: o.title });
+  }
+  for (const r of rows) {
+    if (r.members.length < 2) continue;
+    const names = r.members.map((m) => studentName(m.studentId) ?? m.title.replace(/^\S+\s+/, ""));
+    r.title = `${r.o.kind === "check" ? "Checks" : "Teach"}: ${joinNames(names)}`;
+  }
+  return rows;
 }
 
 function greeting(h: number) {
@@ -89,8 +93,6 @@ export default function TodayPage() {
 
   const agenda = agendaOn(store, t);
   const tomorrow = agendaOn(store, addDays(t, 1)).filter((o) => o.kind === "lesson");
-  const studentName = (id?: string) => store.students.find((x) => x.id === id)?.name ?? null;
-  const todaySummary = groupedSummary(agenda, studentName);
   const checks = agenda.filter((o) => o.kind === "check");
   const [openCheck, setOpenCheck] = useState<{ studentId: string; date: string } | null>(null);
   const checkTasks = mergeChecks(checkTasksOn(store, t).filter((c) => !c.done));
@@ -151,9 +153,9 @@ export default function TodayPage() {
           <Section title="Today" action={<Link href="/calendar" className="text-[12.5px] text-muted hover:text-ink">Calendar →</Link>}>
             <ol className="relative">
               {agenda.length === 0 && <li className="text-[13.5px] text-muted">Nothing scheduled.</li>}
-              {agenda.map((o, i) => {
+              {mergeRows(agenda, (id) => store.students.find((x) => x.id === id)?.name ?? null).map(({ o, members, title }, i) => {
                 const s = o.start ? minutes(o.start) : 0;
-                const e = o.end ? minutes(o.end) : s;
+                const e = Math.max(...members.map((m) => (m.end ? minutes(m.end) : s)));
                 const live = now && nowMin >= s && nowMin < (e <= s ? 1440 : e);
                 const past = now && nowMin >= (e <= s ? 1440 : e);
                 return (
@@ -173,30 +175,31 @@ export default function TodayPage() {
                     <div className={cx("row min-w-0 py-1", live && "bg-hover")}>
                       <div className="flex items-center gap-2">
                         <span className={cx("text-[14.5px] font-medium leading-[22px]", (o.status === "cancelled" || o.status === "missed_owe" || o.done) && "line-through text-muted")}>
-                          {o.title}
+                          {title}
                         </span>
                         {live && <span className="rounded bg-pen px-1.5 text-[10.5px] font-bold uppercase tracking-wide text-white">Now</span>}
                       </div>
                       <div className="text-[12px] text-muted">
                         <span className="num">{o.kind !== "check" && o.kind !== "task" && o.start && o.end ? `${o.start}–${o.end}` : ""}</span>
-                        {o.kind === "check" && o.studentId && <HwCount studentId={o.studentId} />}
+                        {o.kind === "check" && members.map((m) => m.studentId && <HwCount key={m.key} studentId={m.studentId} />)}
                       </div>
-                      {o.kind === "lesson" && o.studentId && (o.status === "planned" || o.status === "taught") && (
-                        <label className="mt-1 inline-flex items-center gap-2 text-[12.5px] text-ink-2">
-                          <Tick size={15} checked={o.status === "taught"} color={o.color} onChange={() => mark(o.studentId!, t, o.status === "taught" ? null : "taught")} />
-                          {o.status === "taught" ? "Taught" : "Mark as taught"}
-                        </label>
+                      {members.map((m) =>
+                        m.kind === "lesson" && m.studentId && (m.status === "planned" || m.status === "taught") ? (
+                          <label key={m.key} className="mt-1 flex items-center gap-2 text-[12.5px] text-ink-2">
+                            <Tick size={15} checked={m.status === "taught"} color={m.color} onChange={() => mark(m.studentId!, t, m.status === "taught" ? null : "taught")} />
+                            {members.length > 1 ? `${m.status === "taught" ? "Taught" : "Mark taught"}: ${store.students.find((x) => x.id === m.studentId)?.name ?? ""}` : m.status === "taught" ? "Taught" : "Mark as taught"}
+                          </label>
+                        ) : null,
                       )}
                     </div>
                   </motion.li>
                 );
               })}
             </ol>
-            {(todaySummary.length > 0 || tomorrow.length > 0) && (
-              <div className="mt-3 space-y-1 border-t border-line pt-2 text-[12.5px] text-muted">
-                {todaySummary.length > 0 && <p className="text-ink-2">{todaySummary.join("; ")}</p>}
-                {tomorrow.length > 0 && <p>Tomorrow: {groupedSummary(tomorrow, studentName).join("; ")}</p>}
-              </div>
+            {tomorrow.length > 0 && (
+              <p className="mt-3 border-t border-line pt-2 text-[12.5px] text-muted">
+                Tomorrow: {tomorrow.map((o) => `${o.title.replace("Teach ", "")} ${o.start}`).join(" · ")}
+              </p>
             )}
           </Section>
           <Weather />
