@@ -7,10 +7,12 @@ import {
   findByUsername,
   lockedFor,
   lockMessage,
+  MAX_USERS,
   normUsername,
   PIN_RE,
   pinPassword,
   recordMiss,
+  RESERVED_USERNAMES,
   sessionFor,
   usernameOf,
 } from "@/lib/pin-auth";
@@ -47,6 +49,8 @@ export async function POST(req: Request) {
         return await signIn(body);
       case "create":
         return await create(body);
+      case "signup":
+        return await signUp(body);
       case "convert":
         return await convert(body);
       case "change":
@@ -102,6 +106,35 @@ async function create(body: Record<string, unknown>) {
     app_metadata: { username },
   });
   if (error || !data.user) return no(error?.message ?? "Could not create the account.", 500);
+  const password = pinPassword(data.user.id, pin);
+  const upd = await sb.auth.admin.updateUserById(data.user.id, { password });
+  if (upd.error) return no(upd.error.message, 500);
+  const session = await sessionFor(email, password);
+  return session ? NextResponse.json({ session }) : no("Account made, but signing in failed. Try signing in.", 500);
+}
+
+/**
+ * Anyone can make their own account. It starts completely empty: every table is locked to its owner by
+ * row-level security (user_id = auth.uid()), so a new account never sees the owner's or the tester's data.
+ */
+async function signUp(body: Record<string, unknown>) {
+  const username = normUsername(body.username);
+  const pin = String(body.pin ?? "");
+  if (!username) return no("Usernames are 3–24 letters, numbers, dots, dashes or underscores.");
+  if (!PIN_RE.test(pin)) return no("Your PIN is 4 digits.");
+  if (RESERVED_USERNAMES.includes(username)) return no("That username is taken.", 409);
+  const users = await allUsers();
+  if (users.some((u) => usernameOf(u) === username)) return no("That username is taken.", 409);
+  if (users.length >= MAX_USERS) return no("Sign-ups are closed right now.", 403);
+  const sb = admin();
+  const email = `${username}@daybook.invalid`;
+  const { data, error } = await sb.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    password: randomBytes(24).toString("hex"),
+    app_metadata: { username, signup: true },
+  });
+  if (error || !data.user) return no(/already|registered|exists/i.test(error?.message ?? "") ? "That username is taken." : (error?.message ?? "Could not create the account."), error && /already|registered|exists/i.test(error.message) ? 409 : 500);
   const password = pinPassword(data.user.id, pin);
   const upd = await sb.auth.admin.updateUserById(data.user.id, { password });
   if (upd.error) return no(upd.error.message, 500);

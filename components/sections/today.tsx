@@ -76,7 +76,8 @@ function greeting(h: number) {
 }
 
 export default function TodayPage() {
-  const { store, update, isEmpty, loadSeed, online } = useData();
+  const { store, update, isEmpty, loadSeed, online, session } = useData();
+  const isNewUser = session?.user.app_metadata?.signup === true; // self-made accounts start blank, never with the owner's starter data
   const mark = useMarkLesson();
   const t = today();
   const [now, setNow] = useState<Date | null>(null);
@@ -120,13 +121,21 @@ export default function TodayPage() {
     return (
       <Page>
         <div className="mx-auto mt-10 max-w-md text-center rise">
-          <h1 className="display text-[32px] font-semibold">Your daybook is empty</h1>
-          <p className="mt-2 text-ink-2">
-            Load the starter data from your Google Sheet, calendar and Any.do: five students with their rates, November’s sessions and expenses, debts, routines and tasks.
-          </p>
-          <button className="btn btn-primary mt-5 px-4 py-2" onClick={loadSeed}>
-            Load my starter data
-          </button>
+          <h1 className="display text-[32px] font-semibold">{isNewUser ? "Welcome to your daybook" : "Your daybook is empty"}</h1>
+          {isNewUser ? (
+            <p className="mt-2 text-ink-2">
+              Everything here is yours alone. Add your first student, task or event from the sidebar to get started.
+            </p>
+          ) : (
+            <>
+              <p className="mt-2 text-ink-2">
+                Load the starter data from your Google Sheet, calendar and Any.do: five students with their rates, November’s sessions and expenses, debts, routines and tasks.
+              </p>
+              <button className="btn btn-primary mt-5 px-4 py-2" onClick={loadSeed}>
+                Load my starter data
+              </button>
+            </>
+          )}
         </div>
       </Page>
     );

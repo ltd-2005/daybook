@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { cx } from "@/lib/format";
 import { sec } from "@/lib/motion";
 
-type Screen = "loading" | "signin" | "setup" | "convert";
+type Screen = "loading" | "signin" | "setup" | "convert" | "signup";
 
 const USERNAME_KEY = "daybook:username";
 
@@ -156,13 +156,14 @@ export function Login() {
     setBusy(true);
     if (screen === "signin") await finish(await call({ action: "signin", username, pin: currentPin }));
     else if (screen === "setup") await finish(await call({ action: "create", username, pin: currentPin }));
+    else if (screen === "signup") await finish(await call({ action: "signup", username, pin: currentPin }));
     else await finish(await call({ action: "convert", username, pin: currentPin, email, password }));
   }
 
   const title =
-    screen === "setup" ? "Start your daybook" : screen === "convert" ? "Switch to a username and PIN" : "Open your daybook";
+    screen === "setup" || screen === "signup" ? "Start your daybook" : screen === "convert" ? "Switch to a username and PIN" : "Open your daybook";
   const sub =
-    screen === "setup"
+    screen === "setup" || screen === "signup"
       ? "Pick a username and a 4-digit PIN. You’ll stay signed in on each device."
       : screen === "convert"
         ? "Sign in once with the email and password you used before, then choose your username and PIN."
@@ -226,8 +227,25 @@ export function Login() {
               </p>
             )}
             <button disabled={busy} className="btn btn-primary w-full justify-center py-2">
-              {busy ? "One moment…" : screen === "signin" ? "Sign in" : screen === "setup" ? "Create my daybook" : "Switch and sign in"}
+              {busy ? "One moment…" : screen === "signin" ? "Sign in" : screen === "setup" || screen === "signup" ? "Create my daybook" : "Switch and sign in"}
             </button>
+            {(screen === "signin" || screen === "signup") && (
+              <p className="mt-4 text-center text-[13px] text-ink-2">
+                {screen === "signin" ? "New here?" : "Already have an account?"}{" "}
+                <button
+                  type="button"
+                  className="font-medium text-ink underline underline-offset-2"
+                  onClick={() => {
+                    setScreen(screen === "signin" ? "signup" : "signin");
+                    setMsg(null);
+                    setPin("");
+                    setPin2("");
+                  }}
+                >
+                  {screen === "signin" ? "Create an account" : "Sign in"}
+                </button>
+              </p>
+            )}
           </>
         )}
       </form>
