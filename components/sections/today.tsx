@@ -43,6 +43,26 @@ function DueTask({ task, today: t }: { task: Task; today: string }) {
   );
 }
 
+/** "A", "A & B", "A, B & C". */
+function joinNames(a: string[]) {
+  return a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} & ${a[a.length - 1]}`;
+}
+
+/** Groups a day's items by kind: "To-do: Check A & B; Teach: A, B & C". */
+function groupedSummary(items: Occurrence[], studentName: (id?: string) => string | null) {
+  const open = items.filter((o) => !o.done && o.status !== "cancelled" && o.status !== "missed_owe");
+  const checks = open.filter((o) => o.kind === "check").map((o) => studentName(o.studentId) ?? o.title.replace(/^\S+\s+/, ""));
+  const tasks = open.filter((o) => o.kind === "task").map((o) => o.title);
+  const todo = [...(checks.length ? [`Check ${joinNames(checks)}`] : []), ...tasks];
+  const teach = open.filter((o) => o.kind === "lesson").map((o) => studentName(o.studentId) ?? o.title.replace(/^\S+\s+/, ""));
+  const events = open.filter((o) => o.kind === "event").map((o) => o.title);
+  return [
+    todo.length ? `To-do: ${joinNames(todo)}` : "",
+    teach.length ? `Teach: ${joinNames(teach)}` : "",
+    events.length ? `Events: ${joinNames(events)}` : "",
+  ].filter(Boolean);
+}
+
 function greeting(h: number) {
   if (h < 5) return "Still up";
   if (h < 12) return "Good morning";
@@ -68,6 +88,8 @@ export default function TodayPage() {
 
   const agenda = agendaOn(store, t);
   const tomorrow = agendaOn(store, addDays(t, 1)).filter((o) => o.kind === "lesson");
+  const studentName = (id?: string) => store.students.find((x) => x.id === id)?.name ?? null;
+  const todaySummary = groupedSummary(agenda, studentName);
   const checks = agenda.filter((o) => o.kind === "check");
   const [openCheck, setOpenCheck] = useState<{ studentId: string; date: string } | null>(null);
   const checkTasks = mergeChecks(checkTasksOn(store, t).filter((c) => !c.done));
@@ -169,10 +191,11 @@ export default function TodayPage() {
                 );
               })}
             </ol>
-            {tomorrow.length > 0 && (
-              <p className="mt-3 border-t border-line pt-2 text-[12.5px] text-muted">
-                Tomorrow: {tomorrow.map((o) => `${o.title.replace("Teach ", "")} ${o.start}`).join(" · ")}
-              </p>
+            {(todaySummary.length > 0 || tomorrow.length > 0) && (
+              <div className="mt-3 space-y-1 border-t border-line pt-2 text-[12.5px] text-muted">
+                {todaySummary.length > 0 && <p className="text-ink-2">{todaySummary.join("; ")}</p>}
+                {tomorrow.length > 0 && <p>Tomorrow: {groupedSummary(tomorrow, studentName).join("; ")}</p>}
+              </div>
             )}
           </Section>
         </div>
