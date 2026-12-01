@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { vnNow } from "@/lib/dates";
 import { deviceToken, userFromDeviceToken } from "@/lib/device-token";
+import { CHECK_SETTINGS_KEY, parseCheckSettings, setCheckSettings } from "@/lib/check-settings";
 import { upcomingReminders } from "@/lib/reminders";
 import { serviceClient, userFromRequest } from "@/lib/server";
 import { TABLES, type Store } from "@/lib/types";
@@ -32,5 +33,7 @@ export async function GET(req: Request) {
     if (r.error) return NextResponse.json({ error: r.error.message }, { status: 500 });
     (store as Record<string, unknown[]>)[needed[i]] = r.data ?? [];
   }
+  const { data: acct } = await sb.auth.admin.getUserById(uid);
+  setCheckSettings(parseCheckSettings(acct?.user?.user_metadata?.[CHECK_SETTINGS_KEY]));
   return NextResponse.json({ reminders: upcomingReminders(store, vnNow().date) }, { headers: { "Cache-Control": "no-store" } });
 }

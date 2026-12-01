@@ -1,3 +1,4 @@
+import { getCheckSettings } from "./check-settings";
 import { addDays, daysInMonth, minutes, parseDate, startOfWeek, weekday } from "./dates";
 import type { CalEvent, Homework, Lesson, Store, Student, Task } from "./types";
 
@@ -100,7 +101,8 @@ export function lessonsOn(store: Pick<Store, "events" | "lessons" | "students">,
 
 /** Homework checks are tasks, by default at 22:30 the night before each class. Each one can be moved. */
 export const CHECK_TIME = "22:30";
-export const checkTime = (st: Student) => st.check_time || CHECK_TIME;
+// A student still on 22:30 follows the time chosen in Settings; any other time is theirs alone.
+export const checkTime = (st: Student) => (!st.check_time || st.check_time === CHECK_TIME ? getCheckSettings().time : st.check_time);
 export const checkOffset = (st: Student) => (typeof st.check_offset === "number" ? st.check_offset : 1);
 
 export type CheckTask = {
@@ -146,6 +148,7 @@ function makeCheck(store: Store, st: Student, classDate: string, row: Task | und
 
 export function checkTasksOn(store: Store, date: string): CheckTask[] {
   const out: CheckTask[] = [];
+  if (!getCheckSettings().on) return out;
   for (const st of store.students) {
     if (!st.active) continue;
     // Checks saved on this day (ticked, moved or changed)

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { useCheckSettings } from "./check-settings";
 import { useData } from "./data";
 import { vnNow } from "@/lib/dates";
 import { native } from "@/lib/native";
@@ -11,6 +12,7 @@ import { upcomingReminders } from "@/lib/reminders";
  */
 export function NativeSync() {
   const { store, session, online, ready } = useData();
+  const checkCfg = useCheckSettings();
 
   useEffect(() => {
     const app = native();
@@ -30,7 +32,7 @@ export function NativeSync() {
       } catch {}
     }, 1500);
     return () => window.clearTimeout(t);
-  }, [store, ready, online, session]);
+  }, [store, ready, online, session, checkCfg]);
 
   return null;
 }

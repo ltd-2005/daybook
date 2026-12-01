@@ -133,6 +133,8 @@ async function signUp(body: Record<string, unknown>) {
     email_confirm: true,
     password: randomBytes(24).toString("hex"),
     app_metadata: { username, signup: true },
+    // Homework check reminders start off for new accounts; they can turn them on in Settings.
+    user_metadata: { check_reminders: { on: false, time: "22:30" } },
   });
   if (error || !data.user) return no(/already|registered|exists/i.test(error?.message ?? "") ? "That username is taken." : (error?.message ?? "Could not create the account."), error && /already|registered|exists/i.test(error.message) ? 409 : 500);
   const password = pinPassword(data.user.id, pin);

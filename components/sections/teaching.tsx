@@ -124,7 +124,7 @@ export default function TeachingPage() {
                 ))}
               </AnimatePresence>
             </div>
-            <p className="mt-1 text-[12px] text-muted">One before each class, at 22:30 the night before unless you move it on the Calendar. Tap one to change what to check.</p>
+            <p className="mt-1 text-[12px] text-muted">One before each class, the night before at your usual check time unless you move it on the Calendar. Tap one to change what to check. You can change the time or turn these off in Settings.</p>
           </Section>
 
           <Section title="Homework to check">
