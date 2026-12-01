@@ -7,6 +7,12 @@ const AVAIL_SLOTS = ["07:00-09:00", "09:00-11:00", "14:00-16:00", "17:30-19:30",
 const avail = (rows: number[][]): Record<string, number[]> =>
   Object.fromEntries(AVAIL_SLOTS.map((k, i) => [k, rows[i]]));
 
+/** Every account gets these two trackers. Missing ones are added on load (see data.tsx). */
+export const DEFAULT_HABITS = [
+  { name: "Sleep", kind: "sleep" as const, color: "#4A51AC", target_bedtime: "23:45", target_wake: "07:00", weekly_target: null, sort: 0 },
+  { name: "Exercise", kind: "exercise" as const, color: "#3F8250", target_bedtime: null, target_wake: null, weekly_target: 4, sort: 1 },
+];
+
 export function buildSeed(): Store {
   const now = new Date().toISOString();
   const student = (p: Partial<Student> & Pick<Student, "name" | "color" | "rate">, sort: number): Student => ({
@@ -264,30 +270,7 @@ export function buildSeed(): Store {
     task("Nhắc DL xử lý BHYT", 7),
   ];
 
-  const habits = [
-    {
-      id: uid(),
-      created_at: now,
-      name: "Sleep",
-      kind: "sleep" as const,
-      color: "#4A51AC",
-      target_bedtime: "23:45",
-      target_wake: "07:00",
-      weekly_target: null,
-      sort: 0,
-    },
-    {
-      id: uid(),
-      created_at: now,
-      name: "Exercise",
-      kind: "exercise" as const,
-      color: "#3F8250",
-      target_bedtime: null,
-      target_wake: null,
-      weekly_target: 4,
-      sort: 1,
-    },
-  ];
+  const habits = DEFAULT_HABITS.map((h) => ({ id: uid(), created_at: now, ...h }));
 
   return migrateClasses({
     transactions,
