@@ -18,6 +18,7 @@ import { agendaOn, checkTasksOn, makeupsOwed, mergeChecks, taughtIn, type Occurr
 import type { Task } from "@/lib/types";
 import { sec } from "@/lib/motion";
 import { Money } from "@/components/rolling";
+import { Weather } from "@/components/weather";
 
 function DueTask({ task, today: t }: { task: Task; today: string }) {
   const { store } = useData();
@@ -175,6 +176,7 @@ export default function TodayPage() {
               </p>
             )}
           </Section>
+          <Weather />
         </div>
 
         <div>
