@@ -1,4 +1,5 @@
 "use client";
+import { useCheckSettings } from "./check-settings";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ONLINE, supabase } from "@/lib/supabase";
@@ -83,10 +84,11 @@ function writeLocal(s: Store) {
  */
 export function DataGate({ children }: { children: React.ReactNode }) {
   const real = useData();
-  const last = useRef<{ real: Ctx; value: Ctx; seen: Map<string, unknown> } | null>(null);
+  const checkCfg = useCheckSettings();
+  const last = useRef<{ real: Ctx; value: Ctx; seen: Map<string, unknown>; cfg: unknown } | null>(null);
   const prev = last.current;
   let reuse = false;
-  if (prev) {
+  if (prev && prev.cfg === checkCfg) {
     reuse = true;
     for (const k of Object.keys(real) as (keyof Ctx)[]) {
       if (k === "store") continue;
@@ -114,7 +116,7 @@ export function DataGate({ children }: { children: React.ReactNode }) {
         },
       });
     }
-    last.current = { real, value: { ...real, store: view as unknown as Store }, seen };
+    last.current = { real, value: { ...real, store: view as unknown as Store }, seen, cfg: checkCfg };
   }
   return <DataCtx.Provider value={last.current!.value}>{children}</DataCtx.Provider>;
 }

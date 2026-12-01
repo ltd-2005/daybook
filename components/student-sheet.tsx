@@ -53,7 +53,7 @@ function HomeworkTab({ s }: { s: Student }) {
             Next class <b>{fmtDay(nl.date, { weekday: true })}</b> at <span className="num">{nl.start}</span>.{" "}
           </>
         ) : null}
-        <>A homework check comes up before each class (22:30 the night before, unless you move it).</>
+        <>A homework check comes up before each class (the night before at your usual check time, unless you move it).</>
       </p>
       <form
         onSubmit={(e) => {

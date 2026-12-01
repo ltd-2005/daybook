@@ -3,6 +3,7 @@ import * as webpushModule from "web-push";
 
 // web-push is CommonJS: once bundled for Netlify the default import comes through as undefined, so take whichever form exists.
 const webpush = ((webpushModule as unknown as { default?: typeof webpushModule }).default ?? webpushModule) as typeof webpushModule;
+import { CHECK_SETTINGS_KEY, parseCheckSettings, setCheckSettings } from "@/lib/check-settings";
 import { vnNow } from "@/lib/dates";
 import { remindersFor } from "@/lib/reminders";
 import { serviceClient } from "@/lib/server";
@@ -46,6 +47,9 @@ async function handle(req: Request) {
     const results = await Promise.all(needed.map((t) => all(t)));
     needed.forEach((t, i) => ((store as Record<string, unknown[]>)[t] = results[i]));
 
+    const { data: acct } = await sb.auth.admin.getUserById(uid);
+    // Set right before the (synchronous) schedule is built, so users never share settings.
+    setCheckSettings(parseCheckSettings(acct?.user?.user_metadata?.[CHECK_SETTINGS_KEY]));
     const due = remindersFor(store, now.date).filter((r) => now.minutes >= r.at && now.minutes - r.at < WINDOW);
     const sent: string[] = [];
     for (const r of due) {

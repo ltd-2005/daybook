@@ -4,6 +4,8 @@ import { Bell, Download, Upload } from "lucide-react";
 import { ChangePin } from "@/components/change-pin";
 import { Showcase } from "@/components/showcase";
 import { useData } from "@/components/data";
+import { Switch } from "@/components/checks";
+import { saveCheckSettings, useCheckSettings } from "@/components/check-settings";
 import { SoundSettings } from "@/components/sound-settings";
 import { ConfirmButton, Field, Page, PageHeader, Section } from "@/components/ui";
 import { remindersFor, fmtAt } from "@/lib/reminders";
@@ -240,6 +242,8 @@ export default function SettingsPage() {
         <SoundSettings />
       </Section>
 
+      <HomeworkChecks />
+
       <Section title="Reminders on this device">
         {inApp ? (
           appAllowed ? (
@@ -376,5 +380,35 @@ export default function SettingsPage() {
         </p>
       </Section>
     </Page>
+  );
+}
+
+/** Turns the automatic "Check <student>" reminders on or off, and sets what time of the night before they appear. */
+function HomeworkChecks() {
+  const cfg = useCheckSettings();
+  const { toast } = useData();
+  return (
+    <Section title="Homework checks">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="text-[14px] text-ink">Add a check before each class</div>
+            <div className="text-[13px] text-muted">A “Check &lt;student&gt;” task appears the night before every class. Off by default; you can still log homework yourself.</div>
+          </div>
+          <Switch on={cfg.on} onChange={(on) => saveCheckSettings({ ...cfg, on }, toast)} label="Homework check reminders" />
+        </div>
+        {cfg.on && (
+          <Field label="Check time">
+            <input
+              type="time"
+              className="field num max-w-[140px]"
+              value={cfg.time}
+              onChange={(e) => e.target.value && saveCheckSettings({ ...cfg, time: e.target.value }, toast)}
+            />
+            <p className="mt-1 text-[12px] text-muted">The night before class. A student you moved to another time keeps that time. Android and push reminders follow this too.</p>
+          </Field>
+        )}
+      </div>
+    </Section>
   );
 }
