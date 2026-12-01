@@ -3,7 +3,7 @@ import { useCheckSettings } from "./check-settings";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ONLINE, supabase } from "@/lib/supabase";
-import { buildSeed } from "@/lib/seed";
+import { buildSeed, DEFAULT_HABITS } from "@/lib/seed";
 import { uid } from "@/lib/format";
 import { migrateClasses } from "@/lib/migrate";
 import { TABLES, type Store, type TableName, type Tables } from "@/lib/types";
@@ -182,6 +182,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [commit]);
 
   // ---- Online mode (Supabase) -------------------------------------------
+  const habitsLoaded = useRef(false);
   const loadAll = useCallback(async () => {
     const sb = supabase();
     const results = await Promise.all(
@@ -199,6 +200,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     results.forEach((r, i) => {
       const t = TABLES[i];
       if (r.error) console.error(t, r.error.message);
+      if (t === "habits" && !r.error) habitsLoaded.current = true;
       const old = cur[t] as { id: string }[];
       const byId = new Map(old.map((o) => [o.id, o]));
       const rows = ((r.data as { id: string }[]) ?? []).map((raw) => {
@@ -292,6 +294,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     },
     [commit, report],
   );
+
+  // Sleep and Exercise are on for every account: add whichever is missing, once habits have loaded.
+  const habitsEnsured = useRef(false);
+  useEffect(() => {
+    if (ONLINE && !session) {
+      habitsEnsured.current = false;
+      habitsLoaded.current = false;
+    }
+    if (!ready || habitsEnsured.current) return;
+    if (ONLINE && (!session || !habitsLoaded.current)) return;
+    habitsEnsured.current = true;
+    const have = new Set(store.habits.map((h) => h.kind));
+    DEFAULT_HABITS.filter((d) => !have.has(d.kind)).forEach((d) => insert("habits", { ...d }));
+  }, [ready, session, store.habits, insert]);
 
   const update = useCallback(
     <T extends TableName>(t: T, id: string, patch: Partial<Tables[T]>) => {
